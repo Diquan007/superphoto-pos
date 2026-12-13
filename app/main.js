@@ -37,8 +37,9 @@ ipcMain.handle('print:list', async () => {
 });
 
 ipcMain.handle('print:receipt', async (_e, { html, widthMm, printer }) => {
-  // 58 mm-papier: de printer bedrukt ca. 48 mm; pagina precies zo breed, zodat niets verkleind wordt
-  const pageMm = widthMm < 70 ? 48 : widthMm;
+  // De printer bedrukt niet de hele rol: 58 mm-papier ca. 48 mm, 80 mm-papier ca. 72 mm.
+  // Pagina precies zo breed, zodat de printer niets hoeft te verkleinen.
+  const pageMm = widthMm < 70 ? 48 : 72;
   const pxPerMm = 96 / 25.4;
   const pw = new BrowserWindow({
     show: false, width: Math.ceil(pageMm * pxPerMm), height: 600,

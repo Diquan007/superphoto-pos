@@ -1,4 +1,5 @@
-// Bonnen voor de thermische printers (80 mm Mahony, 58 mm Indira)
+// Bonnen voor de thermische printers (80 mm Mahony, 58 mm Indira).
+// De pagina is zo breed als de printer kan bedrukken: 72 mm resp. 48 mm.
 import { esc, num, fmtDateTime, METHOD_NAMES, STORE_NAMES } from './lib.js';
 
 function frame(store, inner) {
@@ -6,15 +7,15 @@ function frame(store, inner) {
   const narrow = w < 70;
   const content = narrow ? 48 : 72;   // bedrukbare breedte in mm
   return `<!DOCTYPE html><html><head><meta charset="utf-8"><style>
-    @page { size: ${narrow ? content : w}mm auto; margin: 0; }
+    @page { size: ${content}mm auto; margin: 0; }
     * { box-sizing: border-box; }
     html, body { margin: 0; padding: 0; background: #fff; color: #000; }
-    body { width: ${narrow ? content : w}mm; padding: ${narrow ? '1mm 0.5mm 4mm' : '2mm ' + (w - content) / 2 + 'mm 4mm'}; font: 12px/${narrow ? 1.25 : 1.3} 'Consolas','Courier New',monospace; }
-    .c { text-align: center; } .b { font-weight: 700; } .big { font-size: ${narrow ? 15 : 18}px; }
+    body { width: ${content}mm; padding: 1mm 0.5mm 4mm; font: ${narrow ? 12 : 14}px/1.25 'Consolas','Courier New',monospace; }
+    .c { text-align: center; } .b { font-weight: 700; } .big { font-size: ${narrow ? 15 : 19}px; }
     .hr { border-top: 1px dashed #000; margin: 4px 0; }
     .row { display: flex; justify-content: space-between; gap: 4px; }
     .row span:last-child { text-align: right; white-space: nowrap; }
-    ${narrow ? '.row span:first-child { flex: none; } .row span:last-child { white-space: normal; min-width: 0; overflow-wrap: anywhere; }' : ''}
+    .row span:first-child { flex: none; } .row span:last-child { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
     .item { margin: 2px 0; } .sub { padding-left: 6px; }
     .note { margin-top: 3px; white-space: pre-wrap; word-break: break-word; }
   </style></head><body>
