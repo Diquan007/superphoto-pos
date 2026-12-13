@@ -37,9 +37,11 @@ ipcMain.handle('print:list', async () => {
 });
 
 ipcMain.handle('print:receipt', async (_e, { html, widthMm, printer }) => {
+  // 58 mm-papier: de printer bedrukt ca. 48 mm; pagina precies zo breed, zodat niets verkleind wordt
+  const pageMm = widthMm < 70 ? 48 : widthMm;
   const pxPerMm = 96 / 25.4;
   const pw = new BrowserWindow({
-    show: false, width: Math.ceil(widthMm * pxPerMm), height: 600,
+    show: false, width: Math.ceil(pageMm * pxPerMm), height: 600,
     webPreferences: { sandbox: true }
   });
   try {
@@ -54,7 +56,7 @@ ipcMain.handle('print:receipt', async (_e, { html, widthMm, printer }) => {
       deviceName: printer || undefined,
       printBackground: false,
       margins: { marginType: 'none' },
-      pageSize: { width: widthMm * 1000, height: heightMicrons }
+      pageSize: { width: pageMm * 1000, height: heightMicrons }
     };
     return await new Promise(resolve => {
       pw.webContents.print(opts, (ok, reason) => resolve({ ok, reason: ok ? null : reason }));
