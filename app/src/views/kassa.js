@@ -330,18 +330,16 @@ export function create(root) {
   $('#kPayNoPrint', root).onclick = () => checkout(false);
   $('#kClear', root).onclick = async () => { if (!cart.length || await confirmBox('Bon leegmaken', 'Alle artikelen en gegevens van deze bon wissen?', 'Leegmaken', 'danger')) reset(); };
 
-  root.addEventListener('keydown', e => {
-    if (document.querySelector('.modal-back')) return;
+  // Sneltoetsen werken overal zolang het kassascherm open is, ook als de cursor niet in een veld staat
+  // (bijv. na een klik op een lege plek of op + / − bij een artikel).
+  document.addEventListener('keydown', e => {
+    if (root.hidden || document.querySelector('.modal-back')) return;
     if (e.key === 'F2') { e.preventDefault(); search.focus(); search.select(); }
     else if (e.key === 'F9') { e.preventDefault(); checkout(true); }
     else if (e.key === 'F10') { e.preventDefault(); checkout(false); }
     else if (e.key === 'Escape' && search.value.trim()) { e.preventDefault(); clearSearch(); }
     else if (e.key === 'Escape' && catFilter) { e.preventDefault(); closeDrop(); }
-    else if (e.key === 'Escape' && !e.target.closest('.suggest')) { e.preventDefault(); $('#kClear', root).click(); }
-  });
-  document.addEventListener('keydown', e => {   // F2/F9 ook als focus niet in het kassascherm staat
-    if (root.hidden || document.querySelector('.modal-back') || root.contains(e.target)) return;
-    if (e.key === 'F2') { e.preventDefault(); search.focus(); }
+    else if (e.key === 'Escape') { e.preventDefault(); $('#kClear', root).click(); }
   });
 
   // ---------- concept bewaren (bij stroomuitval of per ongeluk sluiten) ----------
