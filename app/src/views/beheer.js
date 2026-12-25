@@ -23,7 +23,9 @@ export function create(root) {
   const main = $('#aMain', root);
   $$('#aNav button', root).forEach(b => b.onclick = () => go(b.dataset.s));
 
+  const adminEl = $('.admin', root);
   function locked() {
+    adminEl.classList.add('is-locked');   // menu links pas zichtbaar na de beheerderspincode
     $$('#aNav button', root).forEach(b => b.classList.remove('active'));
     main.innerHTML = html`<div class="center-msg"><h1>Beheer</h1><p class="muted">Alleen toegankelijk met de beheerderspincode.</p>
       <button class="btn primary big" id="aLogin">Inloggen als beheerder</button></div>`;
@@ -32,6 +34,7 @@ export function create(root) {
   async function go(s) {
     if (!S.admin || Date.now() > S.admin.expires) { if (!(await adminLogin())) return locked(); }
     section = s;
+    adminEl.classList.remove('is-locked');
     $$('#aNav button', root).forEach(b => b.classList.toggle('active', b.dataset.s === s));
     main.onclick = null;
     main.innerHTML = '<p class="muted">Laden…</p>';

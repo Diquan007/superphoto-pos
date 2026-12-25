@@ -201,6 +201,8 @@ details.panel[open] > summary { margin-bottom: 8px; } details.panel[open] > summ
 /* ---------- beheer ---------- */
 .view#view-beheer { padding: 0; }
 .admin { display: grid; grid-template-columns: 200px 1fr; height: 100%; }
+.admin.is-locked { grid-template-columns: 1fr; }
+.admin.is-locked .side-nav { display: none; }
 .side-nav { background: var(--surface); border-right: 1px solid var(--line); padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
 .side-nav button { text-align: left; border: 0; background: transparent; padding: 10px 12px; border-radius: 8px; font: 600 .93rem "Segoe UI", sans-serif; color: var(--ink-2); cursor: pointer; display: flex; justify-content: space-between; }
 .side-nav button:hover { background: var(--surface-2); }
