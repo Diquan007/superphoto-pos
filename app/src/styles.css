@@ -154,6 +154,13 @@ details.panel[open] > summary { margin-bottom: 8px; } details.panel[open] > summ
 
 /* ---------- tabellen ---------- */
 .table-wrap { background: #fff; border: 1px solid var(--line); border-radius: var(--radius); overflow: auto; }
+/* Kolomkoppen blijven bovenaan staan als je naar beneden scrolt: op pc geen eigen scrollvak om de tabel,
+   zodat de koppen (position: sticky) aan de bovenrand van het scherm blijven plakken. */
+@media (min-width: 901px) {
+  .table-wrap:not(.month-wrap) { overflow: clip; }
+  .view .table-wrap .tbl th { top: -16px; }          /* tegen de bovenrand, niet 16px eronder (padding van .view) */
+  .admin-main .table-wrap .tbl th { top: -18px; }    /* idem voor Beheer (padding van .admin-main) */
+}
 .tbl { width: 100%; border-collapse: collapse; background: #fff; }
 .tbl th { position: sticky; top: 0; background: var(--surface-2); text-align: left; font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-3); font-weight: 700; padding: 8px 10px; border-bottom: 1px solid var(--line); z-index: 1; white-space: nowrap; }
 .tbl td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: baseline; }
