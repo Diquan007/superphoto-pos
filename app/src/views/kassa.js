@@ -20,10 +20,10 @@ export function create(root) {
   root.innerHTML = html`
   <div class="kassa">
     <div class="k-left">
-      <div class="searchbar">
-        <input id="kSearch" class="big-input" placeholder="Stocknummer of naam typen  (F2)" autocomplete="off">
-      </div>
       <div class="cat-wrap">
+        <div class="searchbar">
+          <input id="kSearch" class="big-input" placeholder="Stocknummer of naam typen  (F2)" autocomplete="off">
+        </div>
         <div class="chips" id="kCats"></div>
         <div class="cat-drop" id="kDrop" hidden></div>
       </div>
@@ -107,31 +107,34 @@ export function create(root) {
     else shown = [];
     hi = Math.min(hi, Math.max(shown.length - 1, 0));
     $$('#kCats .chip', root).forEach(c => c.classList.toggle('active', c.dataset.c === catFilter && !q));
-    // Categorie gekozen (zonder zoektekst): artikelen in een keuzemenu onder de knoppen
-    if (catFilter && !q) {
+    // Zoektekst of categorie: artikelen onder elkaar in een keuzemenu.
+    // Bij zoeken klapt het open onder het zoekveld, bij een categorie onder de knoppen.
+    if (q || catFilter) {
       resultsEl.hidden = true;
       dropEl.hidden = false;
-      dropEl.innerHTML = html`<div class="dh">${catFilter} <span>${shown.length} artikelen · ↑↓ en Enter, of klik</span></div>
-        <div class="dl">${raw(shown.map((p, i) => html`
+      dropEl.style.top = q ? ($('.searchbar', root).offsetHeight + 6) + 'px' : '';
+      const title = q ? 'Zoekresultaten' : catFilter;
+      dropEl.innerHTML = html`<div class="dh">${title} <span>${shown.length ? `${shown.length} artikelen · ↑↓ en Enter, of klik` : ''}</span></div>
+        <div class="dl">${raw(shown.length ? shown.map((p, i) => html`
         <button class="opt ${i === hi ? 'hi' : ''}" data-i="${i}"><span class="sn">${p.stock_no}</span>
-          <span class="nm">${p.name}</span>${raw(stockBadge(p) || '<span></span>')}<span class="pr">${num(p.price)}</span></button>`).join(''))}</div>`;
+          <span class="nm">${p.name}</span>${raw(stockBadge(p) || '<span></span>')}<span class="pr">${num(p.price)}</span></button>`).join('')
+          : '<div class="muted none">Niets gevonden.</div>')}</div>`;
       dropEl.querySelector('.opt.hi')?.scrollIntoView({ block: 'nearest' });
       return;
     }
     dropEl.hidden = true;
     resultsEl.hidden = false;
-    resultsEl.innerHTML = shown.length ? shown.map((p, i) => html`
-      <button class="res ${i === hi ? 'hi' : ''}" data-i="${i}"><span class="sn">${p.stock_no}</span>
-        <span class="nm">${p.name}</span>${raw(stockBadge(p))}<span class="pr">${num(p.price)}</span></button>`).join('')
-      : `<div class="muted empty">${q ? 'Niets gevonden.' : 'Typ een stocknummer of naam, of kies een categorie.'}</div>`;
+    resultsEl.innerHTML = `<div class="muted empty">Typ een stocknummer of naam, of kies een categorie.</div>`;
   }
   function closeDrop() { if (catFilter) { catFilter = null; hi = 0; renderResults(); } }
+  function clearSearch() { search.value = ''; catFilter = null; hi = 0; renderResults(); }
   function renderCats() {
     const cats = [...new Set(sellable().map(p => p.category))];
     $('#kCats', root).innerHTML = cats.map(c => html`<button class="chip" data-c="${c}">${c}</button>`).join('');
     $$('#kCats .chip', root).forEach(c => c.onclick = () => { catFilter = catFilter === c.dataset.c ? null : c.dataset.c; search.value = ''; hi = 0; renderResults(); search.focus(); });
   }
   search.addEventListener('input', () => { hi = 0; renderResults(); });
+  search.addEventListener('focus', () => { if (search.value.trim() && dropEl.hidden) renderResults(); });
   search.addEventListener('keydown', e => {
     if (e.key === 'ArrowDown') { hi = Math.min(hi + 1, shown.length - 1); renderResults(); e.preventDefault(); }
     else if (e.key === 'ArrowUp') { hi = Math.max(hi - 1, 0); renderResults(); e.preventDefault(); }
@@ -146,16 +149,14 @@ export function create(root) {
       else if (q) toast('Onbekend stocknummer: ' + q, 'error');
     }
   });
-  resultsEl.addEventListener('click', e => {
-    const b = e.target.closest('.res'); if (!b) return;
-    add(shown[+b.dataset.i], 1); search.focus();
-  });
   dropEl.addEventListener('click', e => {
     const b = e.target.closest('.opt'); if (!b) return;
-    add(shown[+b.dataset.i], 1); catFilter = null; renderResults(); search.focus();
+    add(shown[+b.dataset.i], 1); search.value = ''; catFilter = null; renderResults(); search.focus();
   });
   document.addEventListener('mousedown', e => {   // klik buiten het menu sluit het
-    if (catFilter && !e.target.closest('.cat-wrap')) closeDrop();
+    if (dropEl.hidden || e.target.closest('.cat-wrap')) return;
+    if (search.value.trim()) dropEl.hidden = true;   // zoektekst blijft staan; klik in het zoekveld opent het weer
+    else closeDrop();
   });
 
   // ---------- bon ----------
@@ -334,7 +335,8 @@ export function create(root) {
     if (e.key === 'F2') { e.preventDefault(); search.focus(); search.select(); }
     else if (e.key === 'F9') { e.preventDefault(); checkout(true); }
     else if (e.key === 'F10') { e.preventDefault(); checkout(false); }
-    else if (e.key === 'Escape' && catFilter && !search.value.trim()) { e.preventDefault(); closeDrop(); }
+    else if (e.key === 'Escape' && search.value.trim()) { e.preventDefault(); clearSearch(); }
+    else if (e.key === 'Escape' && catFilter) { e.preventDefault(); closeDrop(); }
     else if (e.key === 'Escape' && !e.target.closest('.suggest')) { e.preventDefault(); $('#kClear', root).click(); }
   });
   document.addEventListener('keydown', e => {   // F2/F9 ook als focus niet in het kassascherm staat

@@ -109,7 +109,8 @@ label.check input { width: auto; margin: 0; accent-color: var(--accent); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { border: 1px solid var(--line-2); background: #fff; border-radius: 999px; padding: 5px 11px; font: 600 .82rem "Segoe UI", sans-serif; color: var(--ink-2); cursor: pointer; }
 .chip.active, .chip:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-2); }
-.cat-wrap { position: relative; }
+.cat-wrap { position: relative; display: flex; flex-direction: column; gap: 10px; }
+.cat-drop .none { padding: 12px; }
 #kCats .chip::after { content: " ▾"; }
 #kCats .chip.active::after { content: " ▴"; }
 .cat-drop { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: min(560px, 100%); background: #fff; border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 10px 30px rgba(31,29,26,.18); overflow: hidden; }
