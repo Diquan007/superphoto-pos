@@ -109,6 +109,19 @@ label.check input { width: auto; margin: 0; accent-color: var(--accent); }
 .chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .chip { border: 1px solid var(--line-2); background: #fff; border-radius: 999px; padding: 5px 11px; font: 600 .82rem "Segoe UI", sans-serif; color: var(--ink-2); cursor: pointer; }
 .chip.active, .chip:hover { background: var(--accent-soft); border-color: var(--accent); color: var(--accent-2); }
+.cat-wrap { position: relative; }
+#kCats .chip::after { content: " ▾"; }
+#kCats .chip.active::after { content: " ▴"; }
+.cat-drop { position: absolute; z-index: 20; top: calc(100% + 6px); left: 0; width: min(560px, 100%); background: #fff; border: 1px solid var(--accent); border-radius: 10px; box-shadow: 0 10px 30px rgba(31,29,26,.18); overflow: hidden; }
+.cat-drop .dh { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 12px; background: var(--accent-soft); color: var(--accent-2); font-weight: 700; font-size: .9rem; }
+.cat-drop .dh span { font-weight: 400; color: var(--ink-3); font-size: .8rem; }
+.cat-drop .dl { max-height: min(50vh, 420px); overflow: auto; }
+.cat-drop .opt { display: grid; grid-template-columns: 52px 1fr auto 90px; gap: 10px; align-items: center; width: 100%; text-align: left; border: 0; border-bottom: 1px solid var(--line); background: #fff; padding: 9px 12px; font: inherit; color: inherit; cursor: pointer; }
+.cat-drop .opt:last-child { border-bottom: 0; }
+.cat-drop .opt:hover, .cat-drop .opt.hi { background: var(--accent-soft); }
+.cat-drop .opt .sn { font: 600 .82rem Consolas, monospace; color: var(--ink-3); }
+.cat-drop .opt .nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cat-drop .opt .pr { font-weight: 700; text-align: right; }
 .results { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px; max-height: 32vh; overflow: auto; align-content: start; }
 .results .empty { grid-column: 1 / -1; padding: 10px 2px; }
 .res { display: grid; grid-template-columns: 52px 1fr auto auto; gap: 8px; align-items: center; text-align: left; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 8px 10px; cursor: pointer; font: inherit; color: inherit; }
