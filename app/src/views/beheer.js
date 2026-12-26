@@ -4,6 +4,7 @@ import { local, rpc, html, raw, esc, $, $$, srd, num, round2, parseAmount, toast
          attachSuggest, searchProducts, isNet, fmtDate, fmtDateTime, isoDay, STORE_NAMES, LOCATION_NAMES, METHOD_NAMES } from '../lib.js';
 import { saleReceipt, testReceipt } from '../receipt.js';
 import { verlofSection } from './beheer-verlof.js';
+import { liveCounts } from '../telling.js';
 import { salarisSection } from './beheer-salaris.js';
 
 const SECTIONS = [
@@ -306,21 +307,13 @@ export function create(root) {
     const draw = async () => {
       $$('#sMode button', main).forEach(b => b.classList.toggle('active', b.dataset.m === stMode));
       if (stMode === 'count') {
-        // Tellingen die het personeel op het tabblad Voorraad heeft verstuurd (nog niet verwerkt)
-        const pend = {};
-        try { for (const c of await adminCall('pos_admin_pending_counts', { p_location: stLoc })) pend[c.stock_no] = c; }
-        catch (e) { if (e.message === 'Geen toegang' || e.message === 'SESSIE_VERLOPEN') throw e; }   // database-stap 8 nog niet gedaan: gewoon zonder
-        const pendList = Object.values(pend);
-        const who = [...new Set(pendList.map(c => c.staff).filter(Boolean))].join(', ');
-        const last = pendList.reduce((a, c) => (c.created_at > a ? c.created_at : a), '');
         $('#sBar', main).innerHTML = locSel('sLoc', stLoc, 'Locatie') + html`<label>Categorie <select id="sCat"><option value="">Alle</option>${raw(cats.map(c => html`<option ${c === stCat ? 'selected' : ''}>${c}</option>`).join(''))}</select></label>
           <input id="sFind" placeholder="Zoek in lijst">`;
         const list = tracked.filter(p => (!stCat || p.category === stCat) && (stLoc === 'MAG' || !p.only_store || p.only_store === stLoc));
-        $('#sBody', main).innerHTML = html`${raw(pendList.length ? html`<div class="notice">Telling van het personeel voor ${LOCATION_NAMES[stLoc]}: <b>${pendList.length} artikelen</b> door ${who || 'personeel'}, laatst ${fmtDateTime(last)}. De getallen staan al in de kolom Geteld. Controleer het verschil en klik op <b>Telling opslaan</b> om de voorraad aan te passen.</div>` : '')}
-          <p class="muted small">Vul alleen in wat u geteld heeft. Lege vakken worden niet gewijzigd. Laat artikelen leeg die op deze locatie niet liggen.</p>
+        $('#sBody', main).innerHTML = html`<p class="muted small">De kolom Geteld is dezelfde als op het tabblad Voorraad: wat het personeel invult, verschijnt hier binnen enkele seconden (en andersom). De voorraad verandert pas als u op <b>Opslaan</b> of <b>Telling opslaan</b> klikt. Lege vakken worden niet gewijzigd.</p>
           <div class="table-wrap"><table class="tbl" id="sTbl"><thead><tr><th>Stock #</th><th>Artikel</th><th>Categorie</th><th class="r">Nu in systeem</th><th class="c">Geteld</th><th class="r">Verschil</th><th></th></tr></thead>
           <tbody>${raw(list.map(p => html`<tr data-name="${(p.stock_no + ' ' + p.name).toLowerCase()}"><td class="sn">${p.stock_no}</td><td>${p.name}</td><td class="muted">${p.category}</td>
-            <td class="r">${p[qtyKey[stLoc]] ?? '—'}</td><td class="c"><input class="count-in" data-no="${p.stock_no}" data-cur="${p[qtyKey[stLoc]] ?? 0}" value="${pend[p.stock_no]?.qty ?? ''}" inputmode="numeric">${raw(pend[p.stock_no] ? html`<div class="count-by">door ${pend[p.stock_no].staff || 'personeel'}</div>` : '')}</td><td class="r diff"></td><td class="c"><button class="btn small row-save" data-no="${p.stock_no}" hidden>Opslaan</button></td></tr>`).join(''))}</tbody></table></div>
+            <td class="r">${p[qtyKey[stLoc]] ?? '—'}</td><td class="c"><input class="count-in" data-no="${p.stock_no}" data-cur="${p[qtyKey[stLoc]] ?? 0}" inputmode="numeric"></td><td class="r diff"></td><td class="c"><button class="btn small row-save" data-no="${p.stock_no}" hidden>Opslaan</button></td></tr>`).join(''))}</tbody></table></div>
           <label>Opmerking<input id="sNote" placeholder="Bijv. maandtelling november"></label>
           <button class="btn primary big" id="sSave">Telling opslaan</button>`;
         $('#sLoc', main).onchange = e => { stLoc = e.target.value; draw(); };
@@ -331,7 +324,16 @@ export function create(root) {
           $('.row-save', inp.closest('tr')).hidden = inp.value.trim() === '';
           const cell = $('.diff', inp.closest('tr')); cell.textContent = d === '' || isNaN(d) ? '' : (d > 0 ? '+' : '') + d; cell.className = 'r diff ' + (d < 0 ? 'error-text' : d > 0 ? 'ok-text' : '');
         };
-        $$('.count-in', main).forEach(i => { if (i.value) showDiff(i); });
+        // gedeelde kolom Geteld: direct bewaren en elke 5 seconden bijwerken
+        const loc = stLoc, tbl = $('#sTbl', main);
+        const lc = liveCounts({
+          container: $('tbody', tbl),
+          load: () => adminCall('pos_admin_count_sheet', { p_location: loc }),
+          save: (no, qty) => adminCall('pos_admin_set_count', { p_location: loc, p_stock_no: no, p_qty: qty }),
+          isActive: () => tbl.isConnected && !root.hidden && document.visibilityState === 'visible',
+          onUpdate: showDiff
+        });
+        await lc.refresh();
         $('#sTbl', main).addEventListener('input', e => { const inp = e.target.closest('.count-in'); if (inp) showDiff(inp); });
         $('#sTbl', main).addEventListener('keydown', e => {
           if (e.key === 'Enter' && e.target.classList.contains('count-in')) {
@@ -345,10 +347,11 @@ export function create(root) {
           if (isNaN(qty) || qty < 0 || String(qty) !== inp.value.trim()) return toast('Alleen hele getallen van 0 of meer.', 'error');
           b.disabled = true;
           try {
+            await lc.settle();
             await adminCall('pos_admin_count', { p_location: stLoc, p_items: [{ stock_no: b.dataset.no, qty }], p_note: $('#sNote', main).value.trim() || 'telling' });
             const p = tracked.find(x => x.stock_no === b.dataset.no); if (p) p[qtyKey[stLoc]] = qty;
             tr.children[3].textContent = qty; inp.dataset.cur = qty; inp.value = '';
-            $('.count-by', tr)?.remove(); showDiff(inp);
+            lc.forget(b.dataset.no); showDiff(inp);
             $('.diff', tr).innerHTML = '<span class="ok-text">✓ opgeslagen</span>';
             refreshCatalog();
           } catch (err) { toast(err.message, 'error'); }
@@ -359,6 +362,7 @@ export function create(root) {
           if (!items.length) return toast('Er is niets ingevuld.', 'error');
           if (items.some(i => isNaN(i.qty) || i.qty < 0)) return toast('Alleen hele getallen van 0 of meer.', 'error');
           if (!(await confirmBox('Telling opslaan', `${items.length} artikel(en) op ${LOCATION_NAMES[stLoc]} instellen op het getelde aantal?`, 'Opslaan'))) return;
+          await lc.settle();
           await adminCall('pos_admin_count', { p_location: stLoc, p_items: items, p_note: $('#sNote', main).value.trim() || 'telling' });
           toast('Telling opgeslagen.', 'ok'); refreshCatalog(); voorraad();
         };

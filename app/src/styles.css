@@ -193,7 +193,7 @@ details.panel[open] > summary { margin-bottom: 8px; } details.panel[open] > summ
 .count-bar label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
 .count-bar select { width: auto; }
 .count-foot { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-top: 10px; }
-.count-by { font-size: .75rem; color: var(--ink-3); }
+.count-in.unsaved { border-color: var(--red); background: var(--red-soft); }
 .tag { display: inline-block; font-size: .74rem; font-weight: 700; border-radius: 6px; padding: 2px 7px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); margin: 1px 0; }
 .tag.red { background: var(--red-soft); border-color: #f0c2bb; color: var(--red); }
 .tag.green { background: var(--green-soft); border-color: #bcdcc9; color: var(--green); }

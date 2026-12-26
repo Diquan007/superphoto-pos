@@ -1,7 +1,7 @@
 -- =====================================================================
 --  Super Photo POS  -  database stap 8: inventarisatie door personeel
 --  Plak dit na 07_salaris.sql in Supabase > SQL Editor > Run
---  (kies "Run without RLS"). Mag later opnieuw gedraaid worden.
+--  Vraagt Supabase naar RLS: kies "Run and enable RLS" (beide knoppen werken). Mag later opnieuw gedraaid worden.
 --
 --  Het personeel vult op het tabblad Voorraad in hoeveel stuks het telt (per winkel of magazijn).
 --  Dat verandert de voorraad NIET. De beheerder ziet de getelde aantallen in Beheer > Voorraad >
