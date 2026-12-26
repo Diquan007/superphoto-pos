@@ -33,7 +33,7 @@ export function create(root) {
           <p class="muted small">Goederen ontvangen, iets uit het magazijn gehaald of een nieuw artikel binnen? Vul het hier in. De voorraad verandert pas als de beheerder het goedkeurt.</p>
           <div id="mRows"></div>
           <div class="btn-row"><button class="btn small" data-add="receive">+ Ontvangen</button>
-            <button class="btn small" data-add="transfer">+ Uit magazijn</button>
+            ${raw(st === 'MAH' ? '<button class="btn small" data-add="transfer">+ Uit magazijn</button>' : '')}
             <button class="btn small" data-add="new_item">+ Nieuw artikel</button></div>
           <button class="btn primary big" id="mSend">Melding versturen</button>
         </div>

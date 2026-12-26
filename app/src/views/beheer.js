@@ -406,6 +406,11 @@ export function create(root) {
   // ================= Meldingen =================
   async function meldingen() {
     const [pending, done] = await Promise.all([adminCall('pos_admin_proposals', { p_status: 'pending' }), adminCall('pos_admin_proposals', { p_status: 'done' })]);
+    // Onderweg naar Indira: uit het magazijn goedgekeurd, nog niet door Indira ontvangen
+    let transit = [];
+    try { transit = await adminCall('pos_admin_transit'); }
+    catch (e) { if (e.message === 'Geen toegang' || e.message === 'SESSIE_VERLOPEN') throw e; }   // database-stap 10 nog niet gedaan
+    const onTheWay = {}; for (const t of transit) onTheWay[t.stock_no] = (onTheWay[t.stock_no] || 0) + t.open;
     const cnt = $(`[data-c="meldingen"]`, root); if (cnt) cnt.textContent = pending.length || '';
     main.innerHTML = html`<h1>Meldingen van personeel</h1>
       <p class="muted">Pas zo nodig aantal of locatie aan en keur goed. Pas dan verandert de voorraad.</p>
@@ -420,9 +425,17 @@ export function create(root) {
           <label>${p.kind === 'transfer' ? 'Van magazijn naar' : 'Naar locatie'}<select data-f="location">${raw((p.kind === 'transfer' ? ['MAH', 'IND'] : ['MAH', 'IND', 'MAG']).map(c => `<option value="${c}" ${c === p.location ? 'selected' : ''}>${LOCATION_NAMES[c]}</option>`).join(''))}</select></label>
         </div>
         ${raw(p.note ? html`<p class="note-box">${p.note}</p>` : '')}
+        ${raw(p.kind === 'transfer' && p.location === 'IND' ? '<p class="muted small">Bij goedkeuren gaat alleen het magazijn omlaag. Indira krijgt het pas bij hun melding "Ontvangen".</p>' : '')}
+        ${raw(p.kind === 'receive' && p.location === 'IND' && onTheWay[p.stock_no] ? html`<p class="notice">Onderweg naar Indira van dit artikel: <b>${onTheWay[p.stock_no]}</b>. Bij goedkeuren gaat dat aantal omlaag.</p>` : '')}
         <div class="btn-row"><input data-f="result_note" placeholder="Opmerking voor het personeel (optioneel)">
           <button class="btn danger" data-act="no">Afwijzen</button><button class="btn primary" data-act="yes">Goedkeuren</button></div>
       </div>`).join('') : '<p class="muted">Geen meldingen te beoordelen.</p>')}
+      <h2>Onderweg naar Indira</h2>
+      ${raw(transit.length ? html`<p class="muted small">Uit het magazijn gehaald, maar nog niet door Indira als ontvangen gemeld. Klopt een aantal niet en heeft u het uitgezocht, sluit de regel dan af. De voorraad verandert daardoor niet.</p>
+        <div class="table-wrap"><table class="tbl"><thead><tr><th>Goedgekeurd</th><th>Artikel</th><th class="r">Verstuurd</th><th class="r">Nog onderweg</th><th></th></tr></thead><tbody>
+        ${raw(transit.map(t => html`<tr><td>${fmtDateTime(t.handled_at)}</td><td>${t.stock_no} ${t.product_name || ''}</td><td class="r">${t.qty}</td><td class="r b">${t.open}</td>
+          <td class="actions"><button class="btn small" data-transit="${t.id}">Afsluiten</button></td></tr>`).join(''))}</tbody></table></div>`
+        : '<p class="muted">Niets onderweg.</p>')}
       <datalist id="propCats">${raw([...new Set(S.catalog.map(p => p.category))].map(c => html`<option>${c}</option>`).join(''))}</datalist>
       <h2>Afgehandeld (60 dagen)</h2>
       ${raw(done.length ? html`<table class="tbl compact"><tr><th>Datum</th><th>Winkel</th><th>Door</th><th>Soort</th><th>Artikel</th><th class="r">Aantal</th><th>Locatie</th><th>Status</th></tr>
@@ -430,6 +443,17 @@ export function create(root) {
           <td>${p.stock_no || ''} ${p.product_name || p.new_name || ''}</td><td class="r">${p.qty}</td><td>${LOCATION_NAMES[p.location] || ''}</td>
           <td>${p.status === 'approved' ? 'Goedgekeurd' : 'Afgewezen'}${raw(p.result_note ? html`<div class="muted small">${p.result_note}</div>` : '')}</td></tr>`).join(''))}</table>` : '<p class="muted">Nog niets.</p>')}`;
     main.onclick = async e => {
+      const tb = e.target.closest('[data-transit]');
+      if (tb) {
+        const t = transit.find(x => String(x.id) === tb.dataset.transit);
+        const note = await modal({ title: 'Onderweg afsluiten',
+          body: html`<p>${t.open}× ${t.stock_no} ${t.product_name || ''} staat nog onderweg. Afsluiten zonder dat Indira het ontvangt? De voorraad verandert niet.</p><label>Opmerking<input id="trNote" placeholder="Bijv. 1 stuk beschadigd teruggebracht naar magazijn"></label>`,
+          buttons: [{ label: 'Annuleren', value: null }, { label: 'Afsluiten', kind: 'primary', value: r => r.querySelector('#trNote').value.trim() }] });
+        if (note === null || note === undefined) return;
+        try { await adminCall('pos_admin_close_transit', { p_id: t.id, p_note: note }); toast('Afgesloten.', 'ok'); meldingen(); }
+        catch (err) { alertBox('Niet gelukt', err.message); }
+        return;
+      }
       const b = e.target.closest('[data-act]'); if (!b) return;
       const card = b.closest('.proposal'), id = Number(card.dataset.id);
       const edit = {}; $$('[data-f]', card).forEach(i => { if (i.value.trim() !== '') edit[i.dataset.f] = i.value.trim(); });
