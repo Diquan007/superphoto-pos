@@ -16,7 +16,7 @@ export function create(root) {
       <div class="split-main">
         <div class="view-head"><h1>Voorraad ${STORE_NAMES[st]}</h1>
           <div class="filters"><input id="vSearch" placeholder="Zoek stocknummer of naam">
-            <label class="check" id="vLowWrap"><input type="checkbox" id="vLow"> Alleen 0 of minder</label>
+            <label class="check" id="vLowWrap"><input type="checkbox" id="vLow"> Alleen lage voorraad</label>
             <button class="btn" id="vRefresh">Vernieuwen</button>
             <button class="btn" id="vToggleQty" title="Alleen met de beheerderspincode"></button></div></div>
         <div class="table-wrap"><table class="tbl"><thead><tr><th>Stock #</th><th>Artikel</th><th>Categorie</th>

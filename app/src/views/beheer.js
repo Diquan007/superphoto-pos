@@ -53,7 +53,7 @@ export function create(root) {
     cnt('afsluitingen', o.close_issues.length);
     main.innerHTML = html`<h1>Overzicht</h1>
       <div class="cards">
-        <div class="stat ${o.low_stock.length ? 'bad' : ''}"><div class="stat-n">${o.low_stock.length}</div><div>artikelen op 0 of minder</div></div>
+        <div class="stat ${o.low_stock.length ? 'bad' : ''}"><div class="stat-n">${o.low_stock.length}</div><div>artikelen met lage voorraad</div></div>
         <div class="stat ${o.close_issues.length ? 'bad' : ''}"><div class="stat-n">${o.close_issues.length}</div><div>afsluitingen met verschil</div></div>
         <div class="stat ${o.pending_proposals ? 'warn' : ''}"><div class="stat-n">${o.pending_proposals}</div><div>meldingen te beoordelen</div></div>
         <div class="stat ${o.unchecked_discounts.length ? 'warn' : ''}"><div class="stat-n">${o.unchecked_discounts.length}</div><div>kortingen te controleren</div></div>
@@ -67,7 +67,7 @@ export function create(root) {
         ${raw(o.price_mismatches.map(s => html`<tr><td class="b">${s.trans_no}</td><td>${fmtDateTime(s.sold_at)}</td><td>${STORE_NAMES[s.store_code]}</td>
           <td class="small">${raw(s.lines.map(l => html`${l.qty}× ${l.stock_no} ${l.name} à ${num(l.unit_price)}`).join('<br>'))}</td>
           <td><button class="btn small" data-ack="mismatch" data-id="${s.trans_no}">Gezien</button></td></tr>`).join(''))}</table>` : '')}
-      <h2>Voorraad op 0 of minder</h2>
+      <h2>Lage voorraad</h2>
       ${raw(o.low_stock.length ? html`<table class="tbl"><tr><th>Stock #</th><th>Artikel</th><th>Locatie</th><th class="r">Voorraad</th><th class="r">Waarschuwen bij</th></tr>
         ${raw(o.low_stock.map(l => html`<tr class="low"><td class="sn">${l.stock_no}</td><td>${l.name}</td><td>${l.location_name}</td><td class="r b">${l.qty}</td><td class="r muted">${l.min_stock}</td></tr>`).join(''))}</table>`
         : '<p class="muted">Alles op voorraad.</p>')}

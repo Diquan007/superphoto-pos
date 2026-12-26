@@ -6,7 +6,7 @@ Dubbelklik op **Super Photo Kassa**. Kies je winkel (Mahony of Indira) en voer d
 ## Verkopen (tabblad Kassa, F1)
 1. Typ het **stocknummer** (bijv. `1401`) en druk op **Enter**. Of typ een deel van de naam en kies met de pijltjes, of klik op een categorie.
    - Meerdere stuks: typ `3*1000` voor 3× stocknummer 1000, of gebruik **+ / −** op de bon.
-2. Een **rode regel** betekent: de voorraad staat na deze verkoop op 0 of minder. De verkoop gaat gewoon door, de beheerder ziet het.
+2. Een **rode regel** betekent: de voorraad is na deze verkoop (bijna) op: op of onder de grens die de beheerder per artikel instelt. De verkoop gaat gewoon door, de beheerder ziet het.
 3. Kies **Contant** of **PIN** (PIN alleen in Mahony). Vul bij contant het ontvangen bedrag in; het wisselgeld staat eronder.
 4. **F9** = afrekenen en bon printen. **F10** = afrekenen zonder bon. **Esc** = bon leegmaken.
 
