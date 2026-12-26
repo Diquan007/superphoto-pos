@@ -88,11 +88,12 @@ export function create(root) {
 
   // ---------- meldingsregels ----------
   function locOptions(kind, value) {
-    const opts = kind === 'transfer' ? ['MAH', 'IND'] : [st, 'MAG'].concat(st === 'MAH' ? ['IND'] : ['MAH']);
+    // Indira kan alleen in de eigen winkel ontvangen of een nieuw artikel melden
+    const opts = kind === 'transfer' ? ['MAH', 'IND'] : st === 'IND' ? ['IND'] : [st, 'MAG', 'IND'];
     return opts.map(c => `<option value="${c}" ${c === value ? 'selected' : ''}>${kind === 'transfer' ? 'naar ' : ''}${LOCATION_NAMES[c]}</option>`).join('');
   }
   function addRow(kind) {
-    rows.push({ kind, stock_no: '', label: '', qty: '', location: kind === 'receive' ? st : kind === 'transfer' ? st : 'MAG', new_name: '', new_price: '', note: '' });
+    rows.push({ kind, stock_no: '', label: '', qty: '', location: kind === 'receive' ? st : kind === 'transfer' ? st : (st === 'IND' ? 'IND' : 'MAG'), new_name: '', new_price: '', note: '' });
     renderRows();
     const inputs = $$('#mRows .mrow:last-child input', root); if (inputs[0]) inputs[0].focus();
   }
