@@ -1,6 +1,6 @@
 // Tabblad Voorraad: overzicht voor personeel + meldingen (ontvangst, uit magazijn, nieuw artikel)
 // Meldingen veranderen de voorraad pas als de beheerder ze goedkeurt.
-import { S, call, requireStaff, refreshCatalog } from '../app.js';
+import { S, call, requireStaff, refreshCatalog, adminLogin, stockVisible } from '../app.js';
 import { html, raw, $, $$, num, parseAmount, toast, alertBox, attachSuggest, searchProducts, isNet,
          fmtDateTime, STORE_NAMES, LOCATION_NAMES } from '../lib.js';
 
@@ -16,10 +16,11 @@ export function create(root) {
       <div class="split-main">
         <div class="view-head"><h1>Voorraad ${STORE_NAMES[st]}</h1>
           <div class="filters"><input id="vSearch" placeholder="Zoek stocknummer of naam">
-            <label class="check"><input type="checkbox" id="vLow"> Alleen 0 of minder</label>
-            <button class="btn" id="vRefresh">Vernieuwen</button></div></div>
+            <label class="check" id="vLowWrap"><input type="checkbox" id="vLow"> Alleen 0 of minder</label>
+            <button class="btn" id="vRefresh">Vernieuwen</button>
+            <button class="btn" id="vToggleQty" title="Alleen met de beheerderspincode"></button></div></div>
         <div class="table-wrap"><table class="tbl"><thead><tr><th>Stock #</th><th>Artikel</th><th>Categorie</th>
-          <th class="r">Prijs</th><th class="r">Winkel</th><th class="r">Magazijn</th></tr></thead><tbody id="vBody"></tbody></table></div>
+          <th class="r">Prijs</th><th class="r qty-col">Winkel</th><th class="r qty-col">Magazijn</th></tr></thead><tbody id="vBody"></tbody></table></div>
       </div>
       <aside class="split-side">
         <div class="card">
@@ -35,13 +36,30 @@ export function create(root) {
       </aside>
     </div>`;
 
+  // Winkel- en magazijnvoorraad: standaard verborgen, alleen de beheerder kan ze tonen (met pincode)
+  let shownHidden = null;
   function renderStock() {
-    const list = (q ? searchProducts(S.catalog, q) : S.catalog).filter(p => p.track_stock && (!onlyLow || (p.qty ?? 0) <= (p.min_stock || 0)));
-    $('#vBody', root).innerHTML = list.length ? list.map(p => html`<tr class="${(p.qty ?? 0) <= (p.min_stock || 0) ? 'low' : ''}">
+    const hide = !stockVisible();
+    shownHidden = hide;
+    const low = p => !hide && (p.qty ?? 0) <= (p.min_stock || 0);
+    $('#vToggleQty', root).textContent = hide ? '🔒 Voorraad tonen' : '🔒 Voorraad verbergen';
+    $('#vLowWrap', root).hidden = hide;
+    $$('.qty-col', root).forEach(th => th.hidden = hide);
+    const list = (q ? searchProducts(S.catalog, q) : S.catalog).filter(p => p.track_stock && (hide || !onlyLow || low(p)));
+    $('#vBody', root).innerHTML = list.length ? list.map(p => html`<tr class="${low(p) ? 'low' : ''}">
       <td class="sn">${p.stock_no}</td><td>${p.name}${raw(p.sellable ? '' : ' <span class="tag">verbruik</span>')}</td><td class="muted">${p.category}</td>
-      <td class="r">${p.sellable ? num(p.price) : ''}</td><td class="r b">${p.qty ?? '—'}</td><td class="r">${p.qty_mag ?? '—'}</td></tr>`).join('')
-      : '<tr><td colspan="6" class="muted empty">Niets gevonden.</td></tr>';
+      <td class="r">${p.sellable ? num(p.price) : ''}</td>${raw(hide ? '' : html`<td class="r b">${p.qty ?? '—'}</td><td class="r">${p.qty_mag ?? '—'}</td>`)}</tr>`).join('')
+      : `<tr><td colspan="${hide ? 4 : 6}" class="muted empty">Niets gevonden.</td></tr>`;
   }
+  $('#vToggleQty', root).onclick = async () => {
+    if (stockVisible()) { S.showStock = false; renderStock(); return toast('Voorraad is weer verborgen.', 'ok'); }
+    if (!S.admin || Date.now() > S.admin.expires) { if (!(await adminLogin())) return; }
+    S.showStock = true;
+    renderStock();
+    toast('Voorraad is zichtbaar tot u uitlogt als beheerder.', 'ok');
+  };
+  // Sessie van de beheerder verlopen of uitgelogd: aantallen meteen weer verbergen
+  setInterval(() => { if (shownHidden !== null && shownHidden !== !stockVisible()) renderStock(); }, 15000);
   $('#vSearch', root).addEventListener('input', e => { q = e.target.value.trim(); renderStock(); });
   $('#vLow', root).onchange = e => { onlyLow = e.target.checked; renderStock(); };
   $('#vRefresh', root).onclick = async () => { await refreshCatalog(); renderStock(); loadMine(); };

@@ -1,5 +1,5 @@
 // Tabblad Kassa: verkopen, aanbetalingen, ophaalorders aanmaken
-import { S, call, enqueue, provisionalNo, printHtml, requireStaff, warnStock, refreshCatalog } from '../app.js';
+import { S, call, enqueue, provisionalNo, printHtml, requireStaff, warnStock, refreshCatalog, stockVisible } from '../app.js';
 import { local, html, raw, esc, $, $$, srd, num, round2, parseAmount, toast, modal, alertBox, confirmBox,
          attachSuggest, searchProducts, uuid, isNet, STORE_NAMES, METHOD_NAMES, fmtDateTime } from '../lib.js';
 import { saleReceipt } from '../receipt.js';
@@ -93,7 +93,7 @@ export function create(root) {
   const sellable = () => S.catalog.filter(p => p.sellable);
 
   function stockBadge(p) {
-    if (!p.track_stock) return '';
+    if (!p.track_stock || !stockVisible()) return '';   // aantallen alleen voor de beheerder
     const inCart = cart.filter(c => c.stock_no === p.stock_no).reduce((a, c) => a + c.qty, 0);
     const q = (p.qty ?? 0) - inCart;
     return `<span class="stock ${q <= (p.min_stock || 0) ? 'low' : ''}">${q}</span>`;
@@ -176,7 +176,7 @@ export function create(root) {
       const low = c.track_stock && after <= c.min_stock;
       return html`<tr class="${low ? 'low' : ''} ${c.stock_no === flash ? 'flash' : ''}">
         <td class="sn">${c.stock_no}</td>
-        <td>${c.name}${raw(low ? html`<div class="low-text">⚠ Voorraad na verkoop: ${after}</div>` : '')}</td>
+        <td>${c.name}${raw(low ? html`<div class="low-text">⚠ ${stockVisible() ? `Voorraad na verkoop: ${after}` : 'Voorraad (bijna) op'}</div>` : '')}</td>
         <td class="r">${num(c.price)}</td>
         <td class="c"><div class="qty"><button data-a="-" data-i="${i}">−</button><input data-q="${i}" value="${c.qty}" inputmode="numeric"><button data-a="+" data-i="${i}">+</button></div></td>
         <td class="r b">${num(c.price * c.qty)}</td>

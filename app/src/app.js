@@ -15,8 +15,12 @@ export const S = {
   synced: [],            // recent gesynchroniseerde offline bonnen (voorlopig -> echt nummer)
   admin: null,           // {token, expires}
   views: {},
-  dirty: false           // kassa heeft een lopende bon
+  dirty: false,          // kassa heeft een lopende bon
+  showStock: false       // voorraadaantallen tonen (alleen beheerder, tot uitloggen/verlopen sessie)
 };
+// Voorraadaantallen zijn verborgen voor het personeel; alleen zichtbaar als de beheerder ze heeft
+// aangezet en nog ingelogd is. Na uitloggen, verlopen van de sessie of herstarten weer verborgen.
+export function stockVisible() { return !!(S.showStock && S.admin && Date.now() < S.admin.expires); }
 
 export async function saveSettings() { await local.store.set('settings', S.settings); }
 
@@ -64,7 +68,7 @@ export async function adminLogin() {
 }
 export function adminLogout() {
   if (S.admin) rpc('pos_logout', { p_token: S.admin.token }).catch(() => {});
-  S.admin = null; renderTopbar();
+  S.admin = null; S.showStock = false; renderTopbar();
   if (S.views.beheer) S.views.beheer.locked();
   if (current === 'bezetting') S.views.bezetting?.show();
 }
@@ -127,7 +131,8 @@ export async function syncQueue() {
 
 export function warnStock(list) {
   for (const w of list) {
-    toast(`Let op: ${w.stock_no} ${w.name} staat nu op ${w.qty} in voorraad`, 'error', 8000);
+    toast(stockVisible() ? `Let op: ${w.stock_no} ${w.name} staat nu op ${w.qty} in voorraad`
+                         : `Let op: ${w.stock_no} ${w.name} is (bijna) op. Meld het aan de beheerder.`, 'error', 8000);
   }
 }
 
