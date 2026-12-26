@@ -303,30 +303,56 @@ export function create(root) {
       <div id="sBody"></div>`;
     const qtyKey = { MAH: 'qty_mah', IND: 'qty_ind', MAG: 'qty_mag' };
     const locSel = (id, val, label) => html`<label>${label} <select id="${id}">${raw(['MAH', 'IND', 'MAG'].map(c => `<option value="${c}" ${c === val ? 'selected' : ''}>${LOCATION_NAMES[c]}</option>`).join(''))}</select></label>`;
-    const draw = () => {
+    const draw = async () => {
       $$('#sMode button', main).forEach(b => b.classList.toggle('active', b.dataset.m === stMode));
       if (stMode === 'count') {
+        // Tellingen die het personeel op het tabblad Voorraad heeft verstuurd (nog niet verwerkt)
+        const pend = {};
+        try { for (const c of await adminCall('pos_admin_pending_counts', { p_location: stLoc })) pend[c.stock_no] = c; }
+        catch (e) { if (e.message === 'Geen toegang' || e.message === 'SESSIE_VERLOPEN') throw e; }   // database-stap 8 nog niet gedaan: gewoon zonder
+        const pendList = Object.values(pend);
+        const who = [...new Set(pendList.map(c => c.staff).filter(Boolean))].join(', ');
+        const last = pendList.reduce((a, c) => (c.created_at > a ? c.created_at : a), '');
         $('#sBar', main).innerHTML = locSel('sLoc', stLoc, 'Locatie') + html`<label>Categorie <select id="sCat"><option value="">Alle</option>${raw(cats.map(c => html`<option ${c === stCat ? 'selected' : ''}>${c}</option>`).join(''))}</select></label>
           <input id="sFind" placeholder="Zoek in lijst">`;
         const list = tracked.filter(p => (!stCat || p.category === stCat) && (stLoc === 'MAG' || !p.only_store || p.only_store === stLoc));
-        $('#sBody', main).innerHTML = html`<p class="muted small">Vul alleen in wat u geteld heeft. Lege vakken worden niet gewijzigd. Laat artikelen leeg die op deze locatie niet liggen.</p>
-          <div class="table-wrap"><table class="tbl" id="sTbl"><thead><tr><th>Stock #</th><th>Artikel</th><th>Categorie</th><th class="r">Nu in systeem</th><th class="c">Geteld</th><th class="r">Verschil</th></tr></thead>
+        $('#sBody', main).innerHTML = html`${raw(pendList.length ? html`<div class="notice">Telling van het personeel voor ${LOCATION_NAMES[stLoc]}: <b>${pendList.length} artikelen</b> door ${who || 'personeel'}, laatst ${fmtDateTime(last)}. De getallen staan al in de kolom Geteld. Controleer het verschil en klik op <b>Telling opslaan</b> om de voorraad aan te passen.</div>` : '')}
+          <p class="muted small">Vul alleen in wat u geteld heeft. Lege vakken worden niet gewijzigd. Laat artikelen leeg die op deze locatie niet liggen.</p>
+          <div class="table-wrap"><table class="tbl" id="sTbl"><thead><tr><th>Stock #</th><th>Artikel</th><th>Categorie</th><th class="r">Nu in systeem</th><th class="c">Geteld</th><th class="r">Verschil</th><th></th></tr></thead>
           <tbody>${raw(list.map(p => html`<tr data-name="${(p.stock_no + ' ' + p.name).toLowerCase()}"><td class="sn">${p.stock_no}</td><td>${p.name}</td><td class="muted">${p.category}</td>
-            <td class="r">${p[qtyKey[stLoc]] ?? '—'}</td><td class="c"><input class="count-in" data-no="${p.stock_no}" data-cur="${p[qtyKey[stLoc]] ?? 0}" inputmode="numeric"></td><td class="r diff"></td></tr>`).join(''))}</tbody></table></div>
+            <td class="r">${p[qtyKey[stLoc]] ?? '—'}</td><td class="c"><input class="count-in" data-no="${p.stock_no}" data-cur="${p[qtyKey[stLoc]] ?? 0}" value="${pend[p.stock_no]?.qty ?? ''}" inputmode="numeric">${raw(pend[p.stock_no] ? html`<div class="count-by">door ${pend[p.stock_no].staff || 'personeel'}</div>` : '')}</td><td class="r diff"></td><td class="c"><button class="btn small row-save" data-no="${p.stock_no}" hidden>Opslaan</button></td></tr>`).join(''))}</tbody></table></div>
           <label>Opmerking<input id="sNote" placeholder="Bijv. maandtelling november"></label>
           <button class="btn primary big" id="sSave">Telling opslaan</button>`;
         $('#sLoc', main).onchange = e => { stLoc = e.target.value; draw(); };
         $('#sCat', main).onchange = e => { stCat = e.target.value; draw(); };
         $('#sFind', main).addEventListener('input', e => { const s = e.target.value.toLowerCase(); $$('#sTbl tbody tr', main).forEach(tr => tr.hidden = s && !tr.dataset.name.includes(s)); });
-        $('#sTbl', main).addEventListener('input', e => {
-          const inp = e.target.closest('.count-in'); if (!inp) return;
+        const showDiff = inp => {
           const d = inp.value.trim() === '' ? '' : parseInt(inp.value, 10) - Number(inp.dataset.cur);
+          $('.row-save', inp.closest('tr')).hidden = inp.value.trim() === '';
           const cell = $('.diff', inp.closest('tr')); cell.textContent = d === '' || isNaN(d) ? '' : (d > 0 ? '+' : '') + d; cell.className = 'r diff ' + (d < 0 ? 'error-text' : d > 0 ? 'ok-text' : '');
-        });
+        };
+        $$('.count-in', main).forEach(i => { if (i.value) showDiff(i); });
+        $('#sTbl', main).addEventListener('input', e => { const inp = e.target.closest('.count-in'); if (inp) showDiff(inp); });
         $('#sTbl', main).addEventListener('keydown', e => {
           if (e.key === 'Enter' && e.target.classList.contains('count-in')) {
             e.preventDefault(); const all = $$('.count-in', main).filter(i => !i.closest('tr').hidden); const i = all.indexOf(e.target); if (all[i + 1]) all[i + 1].focus();
           }
+        });
+        // Eén artikel meteen opslaan (knop Opslaan op de regel)
+        $('#sTbl', main).addEventListener('click', async e => {
+          const b = e.target.closest('.row-save'); if (!b) return;
+          const tr = b.closest('tr'), inp = $('.count-in', tr), qty = parseInt(inp.value, 10);
+          if (isNaN(qty) || qty < 0 || String(qty) !== inp.value.trim()) return toast('Alleen hele getallen van 0 of meer.', 'error');
+          b.disabled = true;
+          try {
+            await adminCall('pos_admin_count', { p_location: stLoc, p_items: [{ stock_no: b.dataset.no, qty }], p_note: $('#sNote', main).value.trim() || 'telling' });
+            const p = tracked.find(x => x.stock_no === b.dataset.no); if (p) p[qtyKey[stLoc]] = qty;
+            tr.children[3].textContent = qty; inp.dataset.cur = qty; inp.value = '';
+            $('.count-by', tr)?.remove(); showDiff(inp);
+            $('.diff', tr).innerHTML = '<span class="ok-text">✓ opgeslagen</span>';
+            refreshCatalog();
+          } catch (err) { toast(err.message, 'error'); }
+          b.disabled = false;
         });
         $('#sSave', main).onclick = async () => {
           const items = $$('.count-in', main).filter(i => i.value.trim() !== '').map(i => ({ stock_no: i.dataset.no, qty: parseInt(i.value, 10) }));

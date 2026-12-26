@@ -19,8 +19,14 @@ export function create(root) {
             <label class="check" id="vLowWrap"><input type="checkbox" id="vLow"> Alleen lage voorraad</label>
             <button class="btn" id="vRefresh">Vernieuwen</button>
             <button class="btn" id="vToggleQty" title="Alleen met de beheerderspincode"></button></div></div>
+        <div class="count-bar">
+          <label>Inventarisatie: geteld in <select id="cLoc"><option value="${st}">${LOCATION_NAMES[st]}</option>${raw(st === 'MAH' ? html`<option value="MAG">${LOCATION_NAMES.MAG}</option>` : '')}</select></label>
+          <span class="muted small" id="cInfo">Vul bij <b>Geteld</b> in hoeveel stuks u telt. Lege vakken tellen niet mee.</span>
+        </div>
         <div class="table-wrap"><table class="tbl"><thead><tr><th>Stock #</th><th>Artikel</th><th>Categorie</th>
-          <th class="r">Prijs</th><th class="r qty-col">Winkel</th><th class="r qty-col">Magazijn</th></tr></thead><tbody id="vBody"></tbody></table></div>
+          <th class="r">Prijs</th><th class="r qty-col">Winkel</th><th class="r qty-col">Magazijn</th><th class="c">Geteld</th></tr></thead><tbody id="vBody"></tbody></table></div>
+        <div class="count-foot"><span class="muted small" id="cCount"></span>
+          <button class="btn primary" id="cSend">Telling versturen naar beheerder</button></div>
       </div>
       <aside class="split-side">
         <div class="card">
@@ -48,9 +54,46 @@ export function create(root) {
     const list = (q ? searchProducts(S.catalog, q) : S.catalog).filter(p => p.track_stock && (hide || !onlyLow || low(p)));
     $('#vBody', root).innerHTML = list.length ? list.map(p => html`<tr class="${low(p) ? 'low' : ''}">
       <td class="sn">${p.stock_no}</td><td>${p.name}${raw(p.sellable ? '' : ' <span class="tag">verbruik</span>')}</td><td class="muted">${p.category}</td>
-      <td class="r">${p.sellable ? num(p.price) : ''}</td>${raw(hide ? '' : html`<td class="r b">${p.qty ?? '—'}</td><td class="r">${p.qty_mag ?? '—'}</td>`)}</tr>`).join('')
-      : `<tr><td colspan="${hide ? 4 : 6}" class="muted empty">Niets gevonden.</td></tr>`;
+      <td class="r">${p.sellable ? num(p.price) : ''}</td>${raw(hide ? '' : html`<td class="r b">${p.qty ?? '—'}</td><td class="r">${p.qty_mag ?? '—'}</td>`)}
+      <td class="c"><input class="count-in" data-no="${p.stock_no}" value="${counts[cLoc]?.[p.stock_no] ?? ''}" inputmode="numeric"></td></tr>`).join('')
+      : `<tr><td colspan="${hide ? 5 : 7}" class="muted empty">Niets gevonden.</td></tr>`;
+    renderCountInfo();
   }
+
+  // ---------- inventarisatie door personeel ----------
+  // Het personeel vult alleen getelde aantallen in; de voorraad verandert pas als de beheerder
+  // de telling in Beheer > Voorraad controleert en opslaat.
+  let cLoc = st;
+  const counts = { [st]: {}, MAG: {} };     // per locatie: stock_no -> geteld aantal (blijft staan bij zoeken)
+  function renderCountInfo() {
+    const n = Object.keys(counts[cLoc]).length;
+    $('#cCount', root).textContent = n ? `${n} artikel(en) ingevuld voor ${LOCATION_NAMES[cLoc]}` : '';
+  }
+  $('#cLoc', root).onchange = e => { cLoc = e.target.value; renderStock(); };
+  $('#vBody', root).addEventListener('input', e => {
+    const inp = e.target.closest('.count-in'); if (!inp) return;
+    const v = inp.value.trim();
+    if (v === '') delete counts[cLoc][inp.dataset.no]; else counts[cLoc][inp.dataset.no] = v;
+    renderCountInfo();
+  });
+  $('#vBody', root).addEventListener('keydown', e => {   // Enter = volgende vak
+    if (e.key !== 'Enter' || !e.target.classList.contains('count-in')) return;
+    e.preventDefault(); const all = $$('.count-in', root); const i = all.indexOf(e.target); if (all[i + 1]) all[i + 1].focus();
+  });
+  $('#cSend', root).onclick = async () => {
+    const items = Object.entries(counts[cLoc]).map(([stock_no, v]) => ({ stock_no, qty: Number(v) }));
+    if (!items.length) return toast('Er is niets ingevuld.', 'error');
+    if (items.some(i => !Number.isInteger(i.qty) || i.qty < 0)) return toast('Alleen hele getallen van 0 of meer.', 'error');
+    const staff = await requireStaff(); if (!staff) return;
+    try {
+      await call('pos_submit_count', { p_location: cLoc, p_items: items, p_staff: staff });
+      counts[cLoc] = {}; renderStock();
+      toast(`Telling verstuurd (${items.length} artikelen). De beheerder controleert hem.`, 'ok');
+    } catch (e) {
+      toast(isNet(e) ? 'Geen internet. Probeer het later opnieuw; de getallen blijven staan.'
+        : /pos_submit_count|function/i.test(e.message) ? 'Tellen versturen is nog niet ingeschakeld. Vraag de beheerder; de getallen blijven staan.' : e.message, 'error');
+    }
+  };
   $('#vToggleQty', root).onclick = async () => {
     if (stockVisible()) { S.showStock = false; renderStock(); return toast('Voorraad is weer verborgen.', 'ok'); }
     if (!S.admin || Date.now() > S.admin.expires) { if (!(await adminLogin())) return; }

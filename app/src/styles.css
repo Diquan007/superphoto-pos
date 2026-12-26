@@ -189,6 +189,11 @@ details.panel[open] > summary { margin-bottom: 8px; } details.panel[open] > summ
 .qty button { border: 0; background: var(--surface-2); width: 30px; font-size: 1.1rem; cursor: pointer; }
 .qty input { width: 46px; border: 0; border-radius: 0; text-align: center; padding: 5px 2px; }
 .count-in { width: 90px; text-align: center; padding: 5px; }
+.count-bar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 8px; }
+.count-bar label { display: flex; align-items: center; gap: 8px; margin: 0; font-weight: 600; }
+.count-bar select { width: auto; }
+.count-foot { display: flex; justify-content: flex-end; align-items: center; gap: 14px; margin-top: 10px; }
+.count-by { font-size: .75rem; color: var(--ink-3); }
 .tag { display: inline-block; font-size: .74rem; font-weight: 700; border-radius: 6px; padding: 2px 7px; background: var(--surface-2); border: 1px solid var(--line); color: var(--ink-2); margin: 1px 0; }
 .tag.red { background: var(--red-soft); border-color: #f0c2bb; color: var(--red); }
 .tag.green { background: var(--green-soft); border-color: #bcdcc9; color: var(--green); }
@@ -414,3 +419,4 @@ label > .datef { margin-top: 4px; }
 .closed-note { font-weight: 700; font-size: 1.1rem; color: var(--ink-2); margin: 6px 0; }
 .sat-hint { background: var(--amber-soft, #fdf3e1); border: 1px solid #f0d49a; border-radius: 10px; padding: 10px 14px; margin: 0 0 12px; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; font-weight: 600; }
 .sat-note { color: var(--accent-2); font-weight: 600; }
+.notice { background: var(--amber-soft); border: 1px solid var(--amber); border-radius: 8px; padding: 10px 12px; margin: 8px 0; }
