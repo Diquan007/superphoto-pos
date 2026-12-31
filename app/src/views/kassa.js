@@ -16,6 +16,7 @@ export function create(root) {
   let partial = false;
   let busy = false;
   let catFilter = null;
+  let doorAsked = false;        // bij A3 al gekozen dat Mahony het zelf maakt
 
   root.innerHTML = html`
   <div class="kassa">
@@ -161,6 +162,7 @@ export function create(root) {
 
   // ---------- bon ----------
   function add(p, qty = 1) {
+    if (p.ask_door) doorAsked = false;
     const ex = cart.find(c => c.stock_no === p.stock_no);
     if (ex) ex.qty += qty; else cart.push({ stock_no: p.stock_no, name: p.name, price: p.price, qty, track_stock: p.track_stock, min_stock: p.min_stock || 0 });
     renderCart(p.stock_no);
@@ -255,9 +257,30 @@ export function create(root) {
   [cName, cPhone].forEach(i => i.addEventListener('input', () => { customerId = null; }));
 
   // ---------- afrekenen ----------
+  // Mahony met een A3-artikel: vragen wie het maakt. Alleen met "Door Indira" gaat het papier van Indira af.
+  async function askDoor() {
+    if (st !== 'MAH' || doorAsked || $('#kDoor', root).value === 'IND') return true;
+    const a3 = cart.filter(c => S.catalog.find(p => p.stock_no === c.stock_no)?.ask_door);
+    if (!a3.length) return true;
+    const v = await modal({ title: 'Wie maakt deze A3-foto?',
+      body: html`<p>${a3.map(c => `${c.qty}× ${c.stock_no} ${c.name}`).join(', ')}</p>
+        <div class="staff-grid"><button class="btn big" data-d="IND">Indira</button><button class="btn big" data-d="MAH">Mahony</button></div>
+        <p class="muted">Bij Indira is de naam van de klant verplicht.</p>`,
+      buttons: [{ label: 'Annuleren', value: null }],
+      onOpen: (m, done) => {
+        $$('[data-d]', m).forEach(b => b.onclick = () => done(b.dataset.d));
+        $('.modal-foot button', m).focus();      // Enter kiest zo nooit per ongeluk een winkel
+      } });
+    if (!v) return false;
+    if (v === 'IND') { $('#kDoor', root).value = 'IND'; recalc(); saveDraft(); }
+    else doorAsked = true;
+    return true;
+  }
+
   async function checkout(print) {
     if (busy) return;
     if (!cart.length) return toast('De bon is leeg.', 'error');
+    if (!(await askDoor())) return;
     const a = amounts();
     const name = cName.value.trim(), phone = cPhone.value.trim();
     const orderish = isOrderish();
@@ -319,7 +342,7 @@ export function create(root) {
   }
 
   function reset() {
-    cart = []; customerId = null; partial = false; method = methods[0]; catFilter = null; renderResults();
+    cart = []; doorAsked = false; customerId = null; partial = false; method = methods[0]; catFilter = null; renderResults();
     ['#kCName', '#kCPhone', '#kPDate', '#kComment', '#kDisc', '#kPaid', '#kRecv', '#kSearch'].forEach(s => $(s, root).value = '');
     $('#kPTime', root).value = ''; $('#kDiscType', root).value = 'pct'; $('#kPartial', root).checked = false;
     ['#kVan', '#kDoor', '#kAfh'].forEach(s => $(s, root).value = st);
